@@ -1,12 +1,14 @@
 # EarthView — working notes for Claude
 
-A satellite + LoD2 map-viewer PWA you drive and fly through. Cesium core, optional three.js overlay. Successor to Drago-Go's map engine.
+A satellite + LoD2 map-viewer PWA you drive and fly through. Rendered in three.js via 3d-tiles-renderer (no Cesium renderer). Successor to Drago-Go's map engine.
 
 ## Architecture (read `docs/engine-investigation.md` first)
 
-- **Cesium owns** the globe, terrain, imagery, LoD2 3D Tiles, and all camera/navigation.
-- **three.js overlay** (`src/overlay/threeOverlay.js`) rides on top for custom content, camera synced to Cesium via an ENU frame. Two-canvas sync for now; single-context fusion later if occlusion is needed.
-- Keep pure, testable logic (geo maths) free of Cesium/DOM so `npm test` stays fast.
+- **Engine: three.js-native via `3d-tiles-renderer` (NASA-AMMOS)** — one scene, one depth buffer. No Cesium renderer. Decided 2027-01-01 (option C); the Cesium baseline is in git history only.
+- The globe is a `GeneratedSurfacePlugin` surface textured by an imagery overlay (`XYZTilesOverlay`, default Esri); navigation is `GlobeControls`. LoD2 will be a second `TilesRenderer` on the 3D Tiles tileset. Terrain via `TerrainRGBMeshPlugin`. Cesium data is reachable via `CesiumIonOverlay` (token) — the data ecosystem, not the renderer.
+- Custom content (Drago-Go renderers, vehicles) is plain three.js in the same scene, positioned with `tiles.ellipsoid.getCartographicToPosition(latRad, lonRad, h)` (radians!) under `tiles.group`.
+- Keep pure, testable logic (geo maths) free of the renderer/DOM so `npm test` stays fast.
+- `3d-tiles-renderer` is version-locked; peer `three >=0.167`. Check the examples under `node_modules/3d-tiles-renderer/` (the package ships `src/`) before trusting online docs — the API moves.
 
 ## Conventions
 

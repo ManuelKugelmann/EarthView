@@ -2,9 +2,9 @@
 
 A realistic map-viewer **PWA** you can **drive and fly** through: satellite imagery, real terrain, and **LoD2** buildings on a true globe. The serious successor to [Drago-Go](https://github.com/ManuelKugelmann/Drago-Go)'s map engine.
 
-**Stack today:** CesiumJS (globe, terrain, imagery, 3D Tiles, camera) + an optional three.js overlay. Vite + vite-plugin-pwa.
+**Stack:** rendered entirely in **three.js** via **[3d-tiles-renderer](https://github.com/NASA-AMMOS/3DTilesRendererJS)** (NASA-AMMOS) — a globe, imagery, terrain and 3D Tiles in one three.js scene, one depth buffer. Vite + vite-plugin-pwa. Cesium's data ecosystem is still reachable through overlay plugins (ion imagery/terrain) without Cesium's renderer.
 
-**Engine choice is not final.** [`docs/engine-investigation.md`](docs/engine-investigation.md) lays out three ways to combine Cesium and three.js and recommends spiking a three.js-native 3D Tiles path ([3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS)) before committing — it keeps Drago-Go's code in one scene and is the only option where a driven vehicle is correctly occluded by buildings. The current scaffold is the Cesium-core baseline so there's something to fly now.
+Why this engine (and the Cesium alternatives weighed against it): [`docs/engine-investigation.md`](docs/engine-investigation.md). Short version: one scene + one depth buffer means a driven vehicle and Drago-Go's three.js content occlude correctly against the terrain and LoD2 buildings — the thing a Cesium + three.js overlay can't do — and it ships ~12× lighter.
 
 ## Quick start
 
@@ -15,14 +15,14 @@ npm test           # geo maths
 npm run build      # -> dist/ (PWA)
 ```
 
-Out of the box it opens over Munich with **token-free Esri World Imagery (satellite)**, flat terrain, and no buildings. Controls: **Orbit / Fly / Drive** (HUD, bottom-left). Fly = `WASD` + `R/F`, hold `Shift` to boost. Drive = `W/S` accelerate/brake, `A/D` steer.
+Out of the box it opens over **Fürstenfeldbruck (FFB)** with **token-free Esri World Imagery (satellite)** on a WGS84 globe, no elevation yet, no buildings. Navigation today is `GlobeControls` (drag to orbit, wheel to zoom); a location marker stands on the surface. **Fly and drive controllers are the next milestone** (see the roadmap).
 
 ## Configuration (`.env`, git-ignored)
 
 | Variable | Effect |
 | --- | --- |
-| `VITE_CESIUM_ION_TOKEN` | Enables Cesium **World Terrain** (real elevation) and ion imagery. |
-| `VITE_IMAGERY` | `satellite` (default, Esri, no token) · `osm` · `ion` · `dop-bayern` (aerial, Bavaria). |
+| `VITE_IMAGERY_URL` | XYZ satellite template. Default: Esri World Imagery (no token). Or OSM, Bavaria DOP, … |
+| `VITE_CESIUM_ION_TOKEN` | Only if you switch an overlay to `CesiumIonOverlay` (ion imagery like Sentinel-2) or add ion terrain. |
 | `VITE_LOD2_TILESET_URL` | URL of your LoD2 **3D Tiles** `tileset.json`. Empty = no buildings. |
 
 ## LoD2 buildings
@@ -33,27 +33,21 @@ Bavaria publishes LoD2 as open CityGML. Convert once to 3D Tiles, serve statical
 
 ```
 src/
-  main.js              boot: viewer + LoD2 + overlay + camera modes + HUD
-  config.js            env-driven config + start view
-  geo.js               pure geo maths (reused from Drago-Go)
-  scene/viewer.js      Cesium viewer: imagery + terrain
-  scene/lod2.js        LoD2 3D Tiles loader
-  camera/fly.js        free-fly controller
-  camera/drive.js      ground-clamped drive controller (first cut)
-  overlay/threeOverlay.js   three.js overlay, camera synced to Cesium (ENU frame)
-  ui/hud.js            mode switch + coordinate readout
-docs/                  engine investigation, LoD2 pipeline
+  main.js      boot: three.js renderer + globe (3d-tiles-renderer) + GlobeControls + HUD
+  config.js    env-driven config + start view (FFB)
+  geo.js       pure geo maths (reused from Drago-Go)
+  style.css
+docs/          engine investigation (why three.js-native), LoD2 pipeline
 ```
 
 ## Roadmap
 
-- [x] Cesium core baseline: satellite imagery + globe, fly/drive/orbit, PWA shell, per-branch Pages deploy
-- [x] three.js overlay seam (camera sync, ENU frame)
-- [ ] **Decide the engine**: spike 3DTilesRendererJS (option C) vs keep Cesium core — see `docs/engine-investigation.md`
-- [ ] **Real terrain first** (ion token, or self-hosted quantized-mesh / Bavaria DGM) — prerequisite for buildings
-- [ ] LoD2 tileset for Munich (CityGML → 3DCityDB → pg2b3dm), heights reconciled (geoid), styled by roof/height
-- [ ] Drive: wheel-contact height, roads from OSM, a vehicle model
-- [ ] Occlusion for overlay content: single-context fusion, or the move to option C
+- [x] Engine decided: three.js-native via 3d-tiles-renderer (see `docs/engine-investigation.md`)
+- [x] Satellite globe + GlobeControls, PWA shell, per-branch Pages deploy, opens over FFB
+- [ ] **Real terrain** (`TerrainRGBMeshPlugin`, or ion) — prerequisite for buildings (LoD2 heights are absolute)
+- [ ] LoD2 buildings: a second `TilesRenderer` on the tileset (CityGML → 3DCityDB → pg2b3dm), heights reconciled (geoid), styled by roof/height
+- [ ] **Fly** controller (WASD + look) and **Drive** controller (ground-clamped, roads from OSM, a vehicle model) on the three.js camera
+- [ ] Drop in Drago-Go's three.js renderers where useful
 - [ ] Offline map packs (reuse Drago-Go's tile-cache idea for imagery + tiles)
 
 ## Deploy
@@ -62,6 +56,6 @@ Per-branch GitHub Pages (same pattern as Drago-Go): `main` → `/EarthView/`, `d
 
 ## Credits & licensing
 
-Imagery © Esri/Maxar (default) or © LDBV Bayern (DOP). Buildings: Bayerische Vermessungsverwaltung / LDBV (LoD2, open data) — keep attribution. Cesium © CesiumGS.
+Imagery © Esri/Maxar (default) or © LDBV Bayern (DOP). Buildings: Bayerische Vermessungsverwaltung / LDBV (LoD2, open data) — keep attribution. Renderer: [3d-tiles-renderer](https://github.com/NASA-AMMOS/3DTilesRendererJS) (Apache-2.0, NASA-AMMOS) + [three.js](https://threejs.org).
 
-Note: the Esri World Imagery default is for development convenience; check its terms of use before shipping a public build or pre-caching its tiles offline. For production prefer LDBV DOP (Bavaria), Cesium ion, or another licensed source.
+Note: the Esri World Imagery default is for development convenience; check its terms of use before shipping a public build or pre-caching its tiles offline. For production prefer LDBV DOP (Bavaria), a Cesium ion overlay, or another licensed source.

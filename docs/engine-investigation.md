@@ -1,6 +1,6 @@
 # Engine investigation: can Cesium (1) and a three.js fork (2) be combined?
 
-**Short answer: yes — three ways, and the choice is still open.** Cesium and three.js combine either by overlaying two canvases (A), by sharing one WebGL context (B), or by dropping Cesium entirely for a three.js-native 3D Tiles renderer (C) that keeps Drago-Go's code in the same scene. The scaffold currently runs on **A** as a working baseline, but **C is the most faithful to "based on Drago-Go" and the only no-compromise answer for the drive case** (a vehicle correctly hidden behind buildings). Pick deliberately — see the recommendation below.
+**Short answer: yes — three ways, and EarthView chose C.** Cesium and three.js combine either by overlaying two canvases (A), by sharing one WebGL context (B), or by dropping Cesium entirely for a three.js-native 3D Tiles renderer (C) that keeps Drago-Go's code in the same scene. **C is the decision** (2027-01-01): it is the most faithful to "based on Drago-Go", the only no-compromise answer for the drive case (a vehicle correctly hidden behind buildings), and ~12× lighter to ship. The Cesium baseline (A) lives on in git history (branch `spike` / pre-pivot commits) as the reference it was.
 
 ## The question
 
@@ -30,16 +30,22 @@ This is option 2 done properly: not a hand-rolled fork, but a maintained three.j
 
 Cesium uses full earth-radius float64 coordinates; three.js uses float32 and jitters far from its origin. The fix EarthView uses: place three.js content in an **East-North-Up (ENU) frame** at a reference origin near the camera (`ThreeOverlay.setOrigin`). three.js then works in small, precise metre offsets; the overlay converts Cesium's camera into that frame each render. Move the origin when the camera travels far.
 
-## Recommendation (the choice is open — decide before building much further)
+## Decision: option C (3DTilesRendererJS)
 
-Two coherent directions, depending on what matters more:
+Chosen for: one engine, **one depth buffer** (correct occlusion everywhere — the drive case works, a vehicle hides behind buildings), Drago-Go's three.js renderers drop straight in, and a far lighter ship (~780 KiB / 8 files vs the Cesium baseline's ~9.3 MB / 266). "Based on Drago-Go" in the literal sense — same renderer.
 
-- **If batteries-included speed matters most → Cesium core (A), add three.js overlay only for content above the roofs.** Satellite, terrain, LoD2 3D Tiles, fly/drive/orbit and georeferencing are close to free; the overlay carries labels, effects, sky. Matches the HENSOLDT/ESG digital-twin toolchain. Cost: the overlay can't be occluded, so it's wrong for a vehicle *among* buildings unless you go to single-context fusion (B), which is version-sensitive.
-- **If "based on Drago-Go" and the drive case matter most → three.js-native (C) with 3DTilesRendererJS.** One engine, one depth buffer, correct occlusion everywhere, and Drago-Go's renderers drop straight in. Cost: you assemble imagery + terrain + tiles from plugins, and lose Cesium's richer built-ins.
+What we give up vs Cesium, and the mitigations:
+- **Batteries:** imagery + terrain + tiles are assembled from plugins rather than built in. In practice small — the spike was one `TilesRenderer` + `GeneratedSurfacePlugin` + `XYZTilesOverlay`.
+- **Cesium's richer built-ins** (time-dynamic lighting, geocoder): not present. Cesium's *data* is still reachable — `CesiumIonOverlay` pulls ion imagery (e.g. Sentinel-2) and ion assets with a token.
+- **Younger, faster-moving API:** version-locked (`3d-tiles-renderer` pinned, peer `three >=0.167`).
 
-The scaffold runs on **A** today so there's something to fly immediately. Before investing further, a short **spike on C** (load the Munich LoD2 tileset + an XYZ satellite plugin + TerrainRGB under GlobeControls) is worth it — if it carries its weight, it is the better long-term base and the repo pivots to it.
+How the pieces map on C:
+- **Satellite/aerial:** `XYZTilesOverlay` / `WMTSTilesOverlay` / `WMSTilesOverlay` / `CesiumIonOverlay` on a `GeneratedSurfacePlugin` surface.
+- **Terrain:** `TerrainRGBMeshPlugin` (Terrain-RGB source), or ion via overlay.
+- **LoD2 buildings:** a second `TilesRenderer` pointed at the 3D Tiles tileset (docs/lod2-pipeline.md).
+- **Navigation:** `GlobeControls`; fly/drive controllers are built on the three.js camera (roadmap).
 
-Reused from Drago-Go regardless of the engine: the PWA shell, per-branch Pages deploy, geo maths, the offline tile-cache pattern, and the geodata know-how.
+Reused from Drago-Go: the PWA shell, per-branch Pages deploy, geo maths, the offline tile-cache pattern, the geodata know-how — and now its three.js renderers directly.
 
 ## Open technical questions (revisit before they bite)
 

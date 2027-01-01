@@ -1,6 +1,6 @@
 # LoD2 buildings → 3D Tiles pipeline
 
-EarthView renders buildings as a Cesium **3D Tiles** tileset (`src/scene/lod2.js`, pointed at by `VITE_LOD2_TILESET_URL`). The source is Bavaria's open **LoD2** building model; it has to be converted once, then served as static files.
+EarthView renders buildings as a **3D Tiles** tileset via a `TilesRenderer` (3d-tiles-renderer), pointed at by `VITE_LOD2_TILESET_URL`. The source is Bavaria's open **LoD2** building model; it has to be converted once, then served as static files.
 
 ## 1. Get the data (free, open)
 
@@ -26,14 +26,14 @@ Quicker first tile (experimental, 3D Tiles 1.0 — good enough to see something)
 - **[citygml-to-3dtiles](https://github.com/njam/citygml-to-3dtiles)** — direct CityGML → Cesium, minimal setup.
 - **Py3DTilers** — converts/ manipulates 3D Tiles from CityGML, IFC, OBJ, GeoJSON.
 
-Reproject to EPSG:4978 (ECEF) / keep the CRS metadata so Cesium places the tiles on the globe. 3DCityDB + pg2b3dm handle this; with the quick tools, set the source SRS (25832) explicitly.
+Reproject to EPSG:4978 (ECEF) / keep the CRS metadata so 3d-tiles-renderer places the tiles on the globe. 3DCityDB + pg2b3dm handle this; with the quick tools, set the source SRS (25832) explicitly.
 
 ## Heights are the trap — read this before wondering why buildings float
 
 LoD2 stores **absolute** heights, not heights above ground. Munich's ground is roughly **500 m**; a building's base coordinate is ~500 m, not 0. Two consequences:
 
 - **Terrain is a prerequisite, not a parallel task.** On the default flat (ellipsoid) globe the tiles sit at their absolute elevation while the "ground" is at 0, so buildings appear to float (or sink). Wire real terrain *before* judging the buildings. Do the Munich terrain step first.
-- **Vertical datum mismatch.** Bavaria LoD2 heights are orthometric (**DHHN2016**, height above the geoid), while Cesium/3D Tiles place geometry against the **ellipsoid (WGS84)**. In Bavaria the geoid undulation is on the order of **~45–50 m**, so ignoring it offsets every building vertically by tens of metres. Apply the geoid correction (or a constant offset as a first approximation) during conversion or when placing the tileset.
+- **Vertical datum mismatch.** Bavaria LoD2 heights are orthometric (**DHHN2016**, height above the geoid), while 3D Tiles geometry is placed against the **ellipsoid (WGS84)**. In Bavaria the geoid undulation is on the order of **~45–50 m**, so ignoring it offsets every building vertically by tens of metres. Apply the geoid correction (or a constant offset as a first approximation) during conversion or when placing the tileset.
 
 ## 3. Serve + point EarthView at it
 
@@ -41,7 +41,7 @@ LoD2 stores **absolute** heights, not heights above ground. Munich's ground is r
   ```
   VITE_LOD2_TILESET_URL=/lod2/munich/tileset.json
   ```
-- `src/scene/lod2.js` loads it, styles it plain grey, and adds it to the scene. Refine: colour by `roofType`/height from the CityGML metadata, cap `maximumScreenSpaceError` for performance.
+- EarthView loads it as a **second `TilesRenderer`** (3d-tiles-renderer) pointed at the tileset, sharing the globe's camera and the one depth buffer, so buildings occlude and are occluded correctly. Refine: colour by `roofType`/height from the CityGML metadata, tune `errorTarget` for performance.
 
 ## Licensing
 

@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite';
-import cesium from 'vite-plugin-cesium';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -25,9 +24,6 @@ export default defineConfig(({ command }) => ({
     },
     build: { chunkSizeWarningLimit: 4000 },
     plugins: [
-        // cesium() — disabled on the spike-3dtr branch: this build is the three.js-native
-        // globe (3d-tiles-renderer) and does not use Cesium. Re-enable on the Cesium baseline.
-        // cesium(),
         VitePWA({
             registerType: 'autoUpdate',
             manifest: false, // own public/manifest.json
