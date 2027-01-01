@@ -1,0 +1,27 @@
+# Dependencies / build output
+node_modules/
+dist/
+dev-dist/
+
+# Local settings / secrets
+.claude/settings.local.json
+.env
+.env.*
+
+# Generated icons (npm run icons)
+public/pwa-*.png
+public/maskable-*.png
+
+# Large local geodata (never commit CityGML / tiles; see docs/lod2-pipeline.md)
+data/
+public/lod2/
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+*.log
+
+# Parallel sessions
+.worktrees/
