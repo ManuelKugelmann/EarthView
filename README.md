@@ -2,7 +2,9 @@
 
 A realistic map-viewer **PWA** you can **drive and fly** through: satellite imagery, real terrain, and **LoD2** buildings on a true globe. The serious successor to [Drago-Go](https://github.com/ManuelKugelmann/Drago-Go)'s map engine.
 
-**Stack:** CesiumJS (globe, terrain, imagery, 3D Tiles, camera) + an optional three.js overlay for custom content. Vite + vite-plugin-pwa. See [`docs/engine-investigation.md`](docs/engine-investigation.md) for why the two engines are combined and how.
+**Stack today:** CesiumJS (globe, terrain, imagery, 3D Tiles, camera) + an optional three.js overlay. Vite + vite-plugin-pwa.
+
+**Engine choice is not final.** [`docs/engine-investigation.md`](docs/engine-investigation.md) lays out three ways to combine Cesium and three.js and recommends spiking a three.js-native 3D Tiles path ([3DTilesRendererJS](https://github.com/NASA-AMMOS/3DTilesRendererJS)) before committing — it keeps Drago-Go's code in one scene and is the only option where a driven vehicle is correctly occluded by buildings. The current scaffold is the Cesium-core baseline so there's something to fly now.
 
 ## Quick start
 
@@ -45,12 +47,13 @@ docs/                  engine investigation, LoD2 pipeline
 
 ## Roadmap
 
-- [x] Cesium core: satellite imagery + globe, fly/drive/orbit, PWA shell, per-branch Pages deploy
+- [x] Cesium core baseline: satellite imagery + globe, fly/drive/orbit, PWA shell, per-branch Pages deploy
 - [x] three.js overlay seam (camera sync, ENU frame)
-- [ ] Real terrain (ion token, or self-hosted quantized-mesh / Bavaria DGM)
-- [ ] LoD2 tileset for Munich (CityGML → 3DCityDB → pg2b3dm), styled by roof/height
+- [ ] **Decide the engine**: spike 3DTilesRendererJS (option C) vs keep Cesium core — see `docs/engine-investigation.md`
+- [ ] **Real terrain first** (ion token, or self-hosted quantized-mesh / Bavaria DGM) — prerequisite for buildings
+- [ ] LoD2 tileset for Munich (CityGML → 3DCityDB → pg2b3dm), heights reconciled (geoid), styled by roof/height
 - [ ] Drive: wheel-contact height, roads from OSM, a vehicle model
-- [ ] Single-context fusion when overlay content needs terrain/building occlusion
+- [ ] Occlusion for overlay content: single-context fusion, or the move to option C
 - [ ] Offline map packs (reuse Drago-Go's tile-cache idea for imagery + tiles)
 
 ## Deploy
@@ -60,3 +63,5 @@ Per-branch GitHub Pages (same pattern as Drago-Go): `main` → `/EarthView/`, `d
 ## Credits & licensing
 
 Imagery © Esri/Maxar (default) or © LDBV Bayern (DOP). Buildings: Bayerische Vermessungsverwaltung / LDBV (LoD2, open data) — keep attribution. Cesium © CesiumGS.
+
+Note: the Esri World Imagery default is for development convenience; check its terms of use before shipping a public build or pre-caching its tiles offline. For production prefer LDBV DOP (Bavaria), Cesium ion, or another licensed source.

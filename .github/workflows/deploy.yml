@@ -64,7 +64,10 @@ jobs:
         run: npm test
 
       - name: Build
-        run: npm run build -- --base="${{ steps.vars.outputs.base }}"
+        # base is './' (relative) in vite.config.js, which is portable to any Pages
+        # subpath — needed because vite-plugin-cesium mis-copies Cesium under an
+        # absolute --base. The per-branch subfolder still comes from the publish step.
+        run: npm run build
 
       # Every push to gh-pages cancels the page build that is running: with several pushes in a row nothing new would ever be seen.
       - name: Let a running page build finish

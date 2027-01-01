@@ -15,8 +15,10 @@ export class DriveController {
         this.carto = null; // current ground position
         this._onDown = (e) => this.keys.add(e.code);
         this._onUp = (e) => this.keys.delete(e.code);
-        this._tick = (scene, time) => this._step(time);
-        this._lastTime = undefined;
+        // Wall-clock dt: Cesium's clock does not advance unless shouldAnimate is on,
+        // so the time passed to preUpdate would be constant and dt would be 0.
+        this._tick = () => this._step();
+        this._lastMs = undefined;
     }
 
     enable() {
@@ -34,15 +36,16 @@ export class DriveController {
         if (!this.active) return;
         this.active = false;
         this.keys.clear();
-        this._lastTime = undefined;
+        this._lastMs = undefined;
         window.removeEventListener('keydown', this._onDown);
         window.removeEventListener('keyup', this._onUp);
         this.viewer.scene.preUpdate.removeEventListener(this._tick);
     }
 
-    _step(time) {
-        const dt = this._lastTime ? Math.min(0.1, Cesium.JulianDate.secondsDifference(time, this._lastTime)) : 0;
-        this._lastTime = Cesium.JulianDate.clone(time, this._lastTime);
+    _step() {
+        const now = performance.now();
+        const dt = this._lastMs ? Math.min(0.1, (now - this._lastMs) / 1000) : 0;
+        this._lastMs = now;
         if (!this.carto || dt === 0) return;
 
         const k = this.keys;

@@ -33,7 +33,8 @@ async function boot() {
     function setMode(mode) {
         fly.disable();
         drive.disable();
-        viewer.scene.screenSpaceCameraController.enableInputs = mode === 'orbit';
+        // Orbit and fly keep Cesium's mouse look/drag; drive takes over the camera fully.
+        viewer.scene.screenSpaceCameraController.enableInputs = mode !== 'drive';
         if (mode === 'fly') fly.enable();
         if (mode === 'drive') drive.enable();
     }

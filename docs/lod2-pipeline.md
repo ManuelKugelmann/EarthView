@@ -14,10 +14,12 @@ Start with **one municipality** (e.g. Munich) — do not pull 150 GB to prototyp
 
 ## 2. Convert CityGML → 3D Tiles
 
-Recommended (robust, current, 3D Tiles 1.1):
+> Not yet run for this project — the tools and order below are the commonly-used path, to be validated on a first Munich tile.
+
+Most complete route (3D Tiles 1.1, keeps semantics):
 
 1. Import CityGML into **3DCityDB** (PostGIS).
-2. Export to 3D Tiles with **[pg2b3dm](https://github.com/geodan/pg2b3dm)** — produces `tileset.json`, implicit-tiling subtree files and binary glTF 2.0 (`.glb`). Supports `EXT_Mesh_Features` / `EXT_Structural_Metadata`, so CityGML semantics (roof / wall / ground, gml:id) survive into the tiles for styling and picking.
+2. Export to 3D Tiles with **[pg2b3dm](https://github.com/geodan/pg2b3dm)** — its docs say it produces `tileset.json`, implicit-tiling subtree files and binary glTF 2.0 (`.glb`), with `EXT_Mesh_Features` / `EXT_Structural_Metadata` so CityGML semantics (roof / wall / ground, gml:id) can survive into the tiles for styling and picking. Confirm that on the first tile.
 
 Quicker first tile (experimental, 3D Tiles 1.0 — good enough to see something):
 
@@ -25,6 +27,13 @@ Quicker first tile (experimental, 3D Tiles 1.0 — good enough to see something)
 - **Py3DTilers** — converts/ manipulates 3D Tiles from CityGML, IFC, OBJ, GeoJSON.
 
 Reproject to EPSG:4978 (ECEF) / keep the CRS metadata so Cesium places the tiles on the globe. 3DCityDB + pg2b3dm handle this; with the quick tools, set the source SRS (25832) explicitly.
+
+## Heights are the trap — read this before wondering why buildings float
+
+LoD2 stores **absolute** heights, not heights above ground. Munich's ground is roughly **500 m**; a building's base coordinate is ~500 m, not 0. Two consequences:
+
+- **Terrain is a prerequisite, not a parallel task.** On the default flat (ellipsoid) globe the tiles sit at their absolute elevation while the "ground" is at 0, so buildings appear to float (or sink). Wire real terrain *before* judging the buildings. Do the Munich terrain step first.
+- **Vertical datum mismatch.** Bavaria LoD2 heights are orthometric (**DHHN2016**, height above the geoid), while Cesium/3D Tiles place geometry against the **ellipsoid (WGS84)**. In Bavaria the geoid undulation is on the order of **~45–50 m**, so ignoring it offsets every building vertically by tens of metres. Apply the geoid correction (or a constant offset as a first approximation) during conversion or when placing the tileset.
 
 ## 3. Serve + point EarthView at it
 
